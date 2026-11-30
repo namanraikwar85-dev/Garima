@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     name: Build GARIMA Debug APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest 
 
     steps:
       - name: Checkout repository
@@ -22,33 +22,81 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        shell: bash
+        run: |
+          set -e
+
+          export ANDROID_HOME="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: Extract GARIMA project
         shell: bash
         run: |
           set -e
 
-          ZIP="GARIMA-V1-phone-build.zip"
+          ZIP=$(find . -maxdepth 2 -type f -iname "*.zip" | head -n 1)
 
-          if [ ! -f "$ZIP" ]; then
-            echo "ERROR: $ZIP not found."
+          if [ -z "$ZIP" ]; then
+            echo "ERROR: No GARIMA ZIP file found."
             echo "Files in repository:"
             find . -maxdepth 2 -type f
             exit 1
           fi
 
+          echo "Using ZIP: $ZIP"
+
           mkdir -p garima-project
           unzip -q "$ZIP" -d garima-project
-
-          echo "Extracted files:"
-          find garima-project -maxdepth 4 -type f | head -100
 
       - name: Find Android project
         shell: bash
         run: |
           set -e
 
-          PROJECT_DIR=$(find "$GITHUB_WORKSPACE/garima-project" \
-            -type f \( -name "settings.gradle" -o -name "settings.gradle
+          GRADLEW=$(find "$GITHUB_WORKSPACE/garima-project" \
+            -type f \
+            -name "gradlew" \
+            -print -quit)
+
+          if [ -z "$GRADLEW" ]; then
+            echo "ERROR: gradlew not found."
+            echo "Extracted files:"
+            find "$GITHUB_WORKSPACE/garima-project" -maxdepth 4 -type f | head -200
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$GRADLEW")
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Android project found at: $PROJECT_DIR"
+
+      - name: Build GARIMA Debug APK
+        shell: bash
+        run: |
+          set -e
+
+          cd "$PROJECT_DIR"
+
+          chmod +x gradlew
+
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Upload GARIMA APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GARIMA-debug-APK
+          path: "**/build/outputs/apk/debug/*.apk"
+          if-no-files-found: error
+          
             
