@@ -1,15 +1,15 @@
 name: Build GARIMA APK
 
 on:
-  workflow_dispatch:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 jobs:
   build:
     name: Build GARIMA Debug APK
-    runs-on: ubuntu-latest 
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
@@ -22,30 +22,23 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        shell: bash
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses
+
+      - name: Install Android SDK packages
         run: |
-          set -e
-
-          export ANDROID_HOME="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
-          export ANDROID_SDK_ROOT="$ANDROID_HOME"
-
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-
-          sdkmanager \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+          sdkmanager "platform-tools"
+          sdkmanager "platforms;android-35"
+          sdkmanager "build-tools;35.0.0"
 
       - name: Extract GARIMA project
         shell: bash
         run: |
           set -e
 
-          ZIP=$(find . -maxdepth 2 -type f -iname "*.zip" | head -n 1)
+          ZIP=$(find . -maxdepth 2 -type f \( -iname "*.zip" \) -print -quit)
 
           if [ -z "$ZIP" ]; then
             echo "ERROR: No GARIMA ZIP file found."
@@ -72,7 +65,7 @@ jobs:
           if [ -z "$GRADLEW" ]; then
             echo "ERROR: gradlew not found."
             echo "Extracted files:"
-            find "$GITHUB_WORKSPACE/garima-project" -maxdepth 4 -type f | head -200
+            find "$GITHUB_WORKSPACE/garima-project" -maxdepth 4 -type f
             exit 1
           fi
 
@@ -90,7 +83,9 @@ jobs:
 
           chmod +x gradlew
 
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          ./gradlew assembleDebug \
+            --no-daemon \
+            --stacktrace
 
       - name: Upload GARIMA APK
         uses: actions/upload-artifact@v4
