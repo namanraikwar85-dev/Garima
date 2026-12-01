@@ -23,6 +23,10 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          packages: ''
 
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses
@@ -42,7 +46,6 @@ jobs:
 
           if [ -z "$ZIP" ]; then
             echo "ERROR: No GARIMA ZIP file found."
-            echo "Files in repository:"
             find . -maxdepth 2 -type f
             exit 1
           fi
@@ -64,7 +67,6 @@ jobs:
 
           if [ -z "$GRADLEW" ]; then
             echo "ERROR: gradlew not found."
-            echo "Extracted files:"
             find "$GITHUB_WORKSPACE/garima-project" -maxdepth 4 -type f
             exit 1
           fi
@@ -72,20 +74,14 @@ jobs:
           PROJECT_DIR=$(dirname "$GRADLEW")
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Android project found at: $PROJECT_DIR"
 
       - name: Build GARIMA Debug APK
         shell: bash
         run: |
           set -e
-
           cd "$PROJECT_DIR"
-
           chmod +x gradlew
-
-          ./gradlew assembleDebug \
-            --no-daemon \
-            --stacktrace
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload GARIMA APK
         uses: actions/upload-artifact@v4
@@ -93,5 +89,6 @@ jobs:
           name: GARIMA-debug-APK
           path: "**/build/outputs/apk/debug/*.apk"
           if-no-files-found: error
+          
           
             
